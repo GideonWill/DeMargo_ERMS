@@ -1072,12 +1072,46 @@ function EmployeeForm({ initial, onSave, onCancel, mode, showToast, employees = 
 // ─────────────────────────────────────────────────────────────────────────────
 //  EMPLOYEE DETAIL
 // ─────────────────────────────────────────────────────────────────────────────
-function EmployeeDetail({ emp, onClose, onEdit, onDelete }) {
-  console.log('EmployeeDetail emp:', emp);
+function EmployeeDetail({ emp, onClose, onEdit, onDelete, onAssignedItemsChange }) {
   const [fullscreenImage, setFullscreenImage] = useState(false);
+  const [itemForm, setItemForm] = useState({ name:"", category:"", quantity:"1", assetTag:"", assignedDate:new Date().toISOString().slice(0, 10), notes:"" });
+  const [savingItems, setSavingItems] = useState(false);
   const age   = calcAge(emp.dob);
   const tenure = calcTenure(emp.doj);
   const color = DEPT_COLORS[emp.dept] || "#6366f1";
+  const assignedItems = Array.isArray(emp.assignedItems) ? emp.assignedItems : [];
+
+  const saveAssignedItems = async (items) => {
+    setSavingItems(true);
+    try {
+      await onAssignedItemsChange(emp.id, items);
+      return true;
+    } finally {
+      setSavingItems(false);
+    }
+  };
+
+  const handleAddItem = async (event) => {
+    event.preventDefault();
+    const name = itemForm.name.trim();
+    if (!name) return;
+    const item = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name,
+      category: itemForm.category.trim(),
+      quantity: Math.max(1, Number(itemForm.quantity) || 1),
+      assetTag: itemForm.assetTag.trim(),
+      assignedDate: itemForm.assignedDate,
+      notes: itemForm.notes.trim(),
+    };
+    if (await saveAssignedItems([...assignedItems, item])) {
+      setItemForm({ name:"", category:"", quantity:"1", assetTag:"", assignedDate:new Date().toISOString().slice(0, 10), notes:"" });
+    }
+  };
+
+  const handleRemoveItem = async (itemId) => {
+    await saveAssignedItems(assignedItems.filter(item => item.id !== itemId));
+  };
 
   const InfoRow = ({ label, value }) => (
     <div className="flex justify-between items-center text-sm py-1.5 border-b border-white/5 last:border-0">
@@ -1240,6 +1274,87 @@ function EmployeeDetail({ emp, onClose, onEdit, onDelete }) {
             <p className="text-xs text-white/40 italic">Start date (Date of Employment) not provided for tenure tracking.</p>
           </div>
         )}
+
+        {/* Company items assigned to this employee */}
+        <section>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-white/45">Company Items</p>
+              <p className="text-xs text-white/35 mt-1">Items currently recorded as assigned to this employee</p>
+            </div>
+            <span className="rounded-full border border-indigo-400/25 bg-indigo-400/10 px-2.5 py-1 text-xs font-semibold text-indigo-200">
+              {assignedItems.length} {assignedItems.length === 1 ? "item" : "items"}
+            </span>
+          </div>
+
+          <form onSubmit={handleAddItem} className="rounded-xl border border-white/10 bg-white/[0.03] p-4 mb-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-xs font-semibold text-white/50">
+                Item name *
+                <input required value={itemForm.name} onChange={e=>setItemForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Laptop, drill, uniform"
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0c0f1a] px-3 py-2.5 text-sm text-white placeholder:text-white/25 outline-none focus:border-indigo-500" />
+              </label>
+              <label className="text-xs font-semibold text-white/50">
+                Category
+                <input value={itemForm.category} onChange={e=>setItemForm(f=>({...f,category:e.target.value}))} placeholder="e.g. IT equipment, tools"
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0c0f1a] px-3 py-2.5 text-sm text-white placeholder:text-white/25 outline-none focus:border-indigo-500" />
+              </label>
+              <label className="text-xs font-semibold text-white/50">
+                Quantity
+                <input type="number" min="1" step="1" required value={itemForm.quantity} onChange={e=>setItemForm(f=>({...f,quantity:e.target.value}))}
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0c0f1a] px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500" />
+              </label>
+              <label className="text-xs font-semibold text-white/50">
+                Serial number / asset tag
+                <input value={itemForm.assetTag} onChange={e=>setItemForm(f=>({...f,assetTag:e.target.value}))} placeholder="Optional"
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0c0f1a] px-3 py-2.5 text-sm text-white placeholder:text-white/25 outline-none focus:border-indigo-500" />
+              </label>
+              <label className="text-xs font-semibold text-white/50">
+                Date assigned
+                <input type="date" value={itemForm.assignedDate} onChange={e=>setItemForm(f=>({...f,assignedDate:e.target.value}))}
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0c0f1a] px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500" />
+              </label>
+              <label className="text-xs font-semibold text-white/50">
+                Notes
+                <input value={itemForm.notes} onChange={e=>setItemForm(f=>({...f,notes:e.target.value}))} placeholder="Optional details or condition"
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0c0f1a] px-3 py-2.5 text-sm text-white placeholder:text-white/25 outline-none focus:border-indigo-500" />
+              </label>
+            </div>
+            <button type="submit" disabled={savingItems || !itemForm.name.trim()}
+              className="mt-3 rounded-lg bg-indigo-500 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50">
+              {savingItems ? "Saving..." : "Add assigned item"}
+            </button>
+          </form>
+
+          {assignedItems.length ? (
+            <div className="space-y-2">
+              {assignedItems.map(item => (
+                <div key={item.id} className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <p className="text-sm font-semibold text-white">{item.name}</p>
+                      {item.category && <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/55">{item.category}</span>}
+                      <span className="text-xs text-white/45">Qty: {item.quantity || 1}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/40">
+                      {item.assetTag && <span>Tag / serial: {item.assetTag}</span>}
+                      {item.assignedDate && <span>Assigned: {item.assignedDate}</span>}
+                    </div>
+                    {item.notes && <p className="mt-1 text-xs text-white/50">{item.notes}</p>}
+                  </div>
+                  <button type="button" disabled={savingItems} onClick={()=>handleRemoveItem(item.id)}
+                    className="shrink-0 self-start rounded-lg border border-red-500/25 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/10 disabled:opacity-50">
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-white/10 px-4 py-5 text-center text-sm text-white/35">
+              No company items recorded for this employee yet.
+            </p>
+          )}
+        </section>
 
         {/* Next of Kin */}
         <div>
@@ -1822,6 +1937,18 @@ export default function App() {
 
   const handleDelete = (emp) => setConfirm({ id: emp.id });
 
+  const handleAssignedItemsChange = async (empId, assignedItems) => {
+    try {
+      await update(ref(db, `employees/${empId}`), { assignedItems });
+      setEmployees(current => current.map(emp => emp.id === empId ? { ...emp, assignedItems } : emp));
+      return true;
+    } catch (err) {
+      console.error("Assigned items save error:", err);
+      showToast("Could not save assigned items — " + (err.message || ""), "error");
+      return false;
+    }
+  };
+
   const confirmDelete = async () => {
     try {
       await remove(ref(db, `employees/${confirm.id}`));
@@ -2142,8 +2269,8 @@ export default function App() {
       {/* MODALS */}
       {modal?.type === "view" && (
         <Modal onClose={()=>setModal(null)}>
-          <EmployeeDetail emp={modal.emp} onClose={()=>setModal(null)}
-            onEdit={emp=>setModal({ type:"edit", emp })} onDelete={handleDelete} />
+          <EmployeeDetail emp={employees.find(emp=>emp.id===modal.emp.id) || modal.emp} onClose={()=>setModal(null)}
+            onEdit={emp=>setModal({ type:"edit", emp })} onDelete={handleDelete} onAssignedItemsChange={handleAssignedItemsChange} />
         </Modal>
       )}
       {(modal?.type === "add" || modal?.type === "edit") && (
