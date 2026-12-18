@@ -2122,6 +2122,8 @@ export default function App() {
                     {filtered.map((emp, i)=>{
                       const color = DEPT_COLORS[emp.dept] || "#6366f1";
                       const tenure = calcTenure(emp.doj);
+                      const assignedItems = Array.isArray(emp.assignedItems) ? emp.assignedItems : [];
+                      const assignedQuantity = assignedItems.reduce((total, item) => total + (Number(item.quantity) || 1), 0);
                       return (
                         <div key={emp.id}
                           className={`card-anim group relative rounded-2xl border bg-white/4 hover:bg-white/6 transition-all duration-200 cursor-pointer overflow-hidden ${emp.hasStrike ? "border-red-500/40 hover:border-red-500/60 shadow-[0_0_15px_rgba(239,68,68,0.1)]" : "border-white/8 hover:border-white/18"}`}
@@ -2183,6 +2185,30 @@ export default function App() {
                                 <span className="text-[11px] text-white/30 italic">No start date provided</span>
                               </div>
                             )}
+
+                            {/* Assigned items summary */}
+                            <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.04] px-3 py-2 mb-2.5">
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-200/75">Assigned Items</span>
+                                <span className="text-[10px] font-semibold text-teal-200/60">
+                                  {assignedQuantity} {assignedQuantity === 1 ? "item" : "items"}
+                                </span>
+                              </div>
+                              {assignedItems.length ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {assignedItems.slice(0, 3).map(item => (
+                                    <span key={item.id} title={item.name} className="max-w-full truncate rounded-md border border-teal-400/15 bg-teal-400/[0.06] px-1.5 py-0.5 text-[10px] text-white/65">
+                                      {item.name}{Number(item.quantity) > 1 ? ` ×${item.quantity}` : ""}
+                                    </span>
+                                  ))}
+                                  {assignedItems.length > 3 && (
+                                    <span className="rounded-md px-1 py-0.5 text-[10px] text-white/40">+{assignedItems.length - 3} more</span>
+                                  )}
+                                </div>
+                              ) : (
+                                <p className="text-[10px] text-white/35">No items recorded</p>
+                              )}
+                            </div>
 
                             {/* Contact & Join Date */}
                             <div className="space-y-1 pt-1 border-t border-white/5">
